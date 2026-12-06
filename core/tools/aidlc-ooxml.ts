@@ -151,8 +151,22 @@ function attr(attrs: string, name: string): string | undefined {
 }
 
 // mc:AlternateContent carries the same content twice (Choice, then Fallback): only the Choice is read.
+// A scan, not one lazy regex: from every Fallback that never closes, a lazy regex searches to the
+// end of the part, so its time grows with the square of the tag count.
 function dropFallbacks(xml: string): string {
-  return xml.replace(/<(?:[\w.-]+:)?Fallback\b[\s\S]*?<\/(?:[\w.-]+:)?Fallback>/g, "");
+  const open = /<(?:[\w.-]+:)?Fallback\b/g;
+  const close = /<\/(?:[\w.-]+:)?Fallback>/g;
+  let kept = "";
+  let from = 0;
+  for (let start = open.exec(xml); start !== null; start = open.exec(xml)) {
+    close.lastIndex = start.index;
+    const end = close.exec(xml);
+    if (end === null) break;
+    kept += xml.slice(from, start.index);
+    from = end.index + end[0].length;
+    open.lastIndex = from;
+  }
+  return kept + xml.slice(from);
 }
 
 function cell(text: string): string {

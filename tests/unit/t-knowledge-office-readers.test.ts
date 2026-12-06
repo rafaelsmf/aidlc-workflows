@@ -31,7 +31,7 @@ import {
   writeIndex,
   XLSX_MIME,
 } from "../../core/tools/aidlc-knowledge.ts";
-import { listZip, officeText, OoxmlError, readParts } from "../../core/tools/aidlc-ooxml.ts";
+import { docxText, listZip, officeText, OoxmlError, readParts } from "../../core/tools/aidlc-ooxml.ts";
 
 setDefaultTimeout(NATIVE_FIXTURE_SETUP_TIMEOUT_MS);
 
@@ -221,5 +221,19 @@ describe("t-knowledge-office-readers: the knowledge index reads Word and Excel f
     expect(t).toContain("## Mapping & rules");
     expect(t).toContain("| Field | Rule |");
     expect(t).toContain("| TRUE |  | 42 |");
+  });
+
+  test("a Word part's Fallback copy is left out and its Choice is read", () => {
+    const xml = "<w:document><w:body><w:p><w:r><mc:AlternateContent><mc:Choice><w:t>Shown</w:t></mc:Choice>" +
+      "<mc:Fallback><w:t>Copy</w:t></mc:Fallback></mc:AlternateContent><w:t> text</w:t></w:r></w:p></w:body></w:document>";
+    expect(docxText(new Map([["word/document.xml", xml]]))).toBe("Shown text");
+  });
+
+  test("a Word part full of Fallback tags that never close is read at once, with its text", () => {
+    const xml = `<w:document><w:body><w:p><w:r><w:t>Start</w:t>${"<mc:Fallback>".repeat(64_000)}</w:r></w:p></w:body></w:document>`;
+    const started = performance.now();
+    const read = docxText(new Map([["word/document.xml", xml]]));
+    expect(performance.now() - started).toBeLessThan(2000);
+    expect(read).toBe("Start");
   });
 });
